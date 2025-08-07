@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const API_BASE_URL = process.env.NODE_ENV === 'production' 
-  ? 'https://your-backend-url.com' 
+  ? 'https://askmebackend-production.up.railway.app/'
   : 'http://localhost:8000';
 
 const api = axios.create({
@@ -11,6 +11,23 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// Add request interceptor for debugging
+api.interceptors.request.use(request => {
+  console.log('Starting Request', request);
+  return request;
+});
+
+// Add response interceptor for error handling
+api.interceptors.response.use(
+  response => response,
+  error => {
+    if (error.code === 'ECONNREFUSED') {
+      console.error('Backend server is not running on localhost:8000');
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const sendMessage = async (message, sessionId, options = {}) => {
   try {
@@ -24,6 +41,9 @@ export const sendMessage = async (message, sessionId, options = {}) => {
   } catch (error) {
     if (error.response?.status === 429) {
       throw new Error('Rate limit exceeded. You can only send 5 messages per session.');
+    }
+    if (error.code === 'ECONNREFUSED') {
+      throw new Error('Backend server is not running. Please start the backend first.');
     }
     throw new Error(error.response?.data?.detail || 'Failed to send message');
   }
